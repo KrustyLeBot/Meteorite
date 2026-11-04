@@ -35,18 +35,21 @@ of a registered folder, merged with the saved one, so a fresh install never repl
 
 ## Get the APK
 
-Every push to `main` builds the APK with GitHub Actions and publishes it as the single `latest`
-release (`Meteorite.apk`, titled "Build N"; N is also the APK version code). Download it from the
-repository's Releases page. Pull requests only upload the APK as a workflow artifact.
+Every push to `main` builds the APK signed with the release key and publishes it as the single
+`latest` release (`Meteorite.apk`, titled "Météorite build N"; N is also the APK version code).
+Download it from the repository's Releases page. Signing key, secrets and CI: `docs/RELEASE.md`.
 
 In the app, the update button in the top bar compares the installed build with the latest release,
 downloads the new APK and opens Android's install screen (the phone asks once to allow installs
 from this app). The downloaded file is deleted the next time the updated app starts.
-Every build is signed with the same key (`app/debug.keystore`), so updates install over the old app.
+Every build is signed with the same release key, so updates install over the old app. Builds up to
+the switch to that key were signed with a debug key: going from one of those to a release-key build
+means uninstalling Météorite once (the cities in `Documents/Meteorite` stay).
 
 ## Build locally
 
-JDK 17 and the Android SDK 35 are required:
+JDK 17 and the Android SDK 35 are required. Without the release key, a local build is signed with the
+SDK's debug key:
 
 ```
 ./gradlew assembleRelease
