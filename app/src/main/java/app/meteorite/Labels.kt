@@ -1,7 +1,6 @@
 package app.meteorite
 
 import app.meteorite.data.Day
-import app.meteorite.data.Forecast
 import app.meteorite.data.Hour
 import java.time.Instant
 import java.time.LocalDate
@@ -16,15 +15,16 @@ enum class Rain(val drops: String) {
     NONE(""), LIGHT("💧"), MODERATE("💧💧"), HEAVY("💧💧💧")
 }
 
+// Any amount counts: the weather icon shows drops as soon as the model has some, so the text must too.
 fun dayRain(mm: Double) = when {
-    mm < 0.5 -> Rain.NONE
+    mm <= 0.0 -> Rain.NONE
     mm < 3 -> Rain.LIGHT
     mm < 10 -> Rain.MODERATE
     else -> Rain.HEAVY
 }
 
 fun hourRain(mm: Double) = when {
-    mm < 0.1 -> Rain.NONE
+    mm <= 0.0 -> Rain.NONE
     mm < 0.7 -> Rain.LIGHT
     mm < 2.5 -> Rain.MODERATE
     else -> Rain.HEAVY
@@ -47,14 +47,14 @@ private fun rangeLabel(min: Rain, max: Rain, label: (Rain) -> String) =
 
 /** Snow is measured in centimetres; the same levels are reused for the wording. */
 fun daySnow(cm: Double) = when {
-    cm < 0.5 -> Rain.NONE
+    cm <= 0.0 -> Rain.NONE
     cm < 2 -> Rain.LIGHT
     cm < 8 -> Rain.MODERATE
     else -> Rain.HEAVY
 }
 
 fun hourSnow(cm: Double) = when {
-    cm < 0.1 -> Rain.NONE
+    cm <= 0.0 -> Rain.NONE
     cm < 0.5 -> Rain.LIGHT
     cm < 2 -> Rain.MODERATE
     else -> Rain.HEAVY
@@ -68,6 +68,31 @@ fun snowLabel(level: Rain) = when (level) {
 }
 
 /** "2,5 cm" below 10 cm, whole centimetres above. */
+/** Drizzle, rain, freezing rain, showers and storms: the codes whose icon shows rain. */
+private fun rainCode(code: Int) = code in 51..67 || code in 80..82 || code in 95..99
+
+/** Snow and snow showers. */
+private fun snowCode(code: Int) = code in 71..77 || code in 85..86
+
+/**
+ * The level the text shows: the amount's, and never below "light" when the model's code (the icon)
+ * says it rains, since the amount is rounded to 0.1 mm and can read 0 under a drizzle icon.
+ */
+fun Hour.rainLevel() = maxOf(hourRain(rainMm), if (rainCode(code)) Rain.LIGHT else Rain.NONE)
+
+fun Hour.snowLevel() = maxOf(hourSnow(snowCm), if (snowCode(code)) Rain.LIGHT else Rain.NONE)
+
+/** For a day beyond the hourly range: its totals, and its code (its worst hour) as for an hour. */
+fun Day.rainLevel() = maxOf(dayRain(rainMm), if (rainCode(code)) Rain.LIGHT else Rain.NONE)
+
+fun Day.snowLevel(): Rain {
+    val fromHours = hours.maxOfOrNull { it.snowLevel() } ?: Rain.NONE
+    return maxOf(daySnow(snowCm), fromHours, if (snowCode(code)) Rain.LIGHT else Rain.NONE)
+}
+
+/** "· 2,5 cm", or nothing when the snow is only in the icon (amount rounded to 0). */
+fun snowAmount(cm: Double) = if (cm > 0.0) " · ${formatCm(cm)}" else ""
+
 fun formatCm(cm: Double) =
     if (cm < 10) String.format(Locale.FRENCH, "%.1f cm", cm) else "${cm.roundToInt()} cm"
 
@@ -76,34 +101,6 @@ fun windLabel(kmh: Int) = when {
     kmh < 40 -> "Vent modéré"
     kmh < 60 -> "Vent fort"
     else -> "Vent très fort"
-}
-
-/** Drizzle, rain, freezing rain, snow and showers: the codes whose icon shows something falling. */
-private fun falls(code: Int) = code in 51..67 || code in 71..77 || code in 80..86
-
-/**
- * The weather code to draw, agreeing with the rain and snow text. The model's code may say drizzle
- * for an hour whose amount stays under the "Petite pluie" level, and a day's code is its worst hour,
- * so an icon with drops sat next to "Pas de pluie": a precipitation code with nothing to show is drawn
- * as overcast instead.
- */
-fun shownCode(code: Int, wet: Boolean) = if (!wet && falls(code)) 3 else code
-
-fun Hour.isWet() = hourRain(rainMm) != Rain.NONE || hourSnow(snowCm) != Rain.NONE
-
-/** Same rule as the day's rain text: its hours when there are any, else the day's totals. */
-fun Day.isWet() = if (hours.isNotEmpty()) hours.any { it.isWet() }
-else dayRain(rainMm) != Rain.NONE || daySnow(snowCm) != Rain.NONE
-
-fun Hour.shownCode() = shownCode(code, isWet())
-
-fun Day.shownCode() = shownCode(code, isWet())
-
-/** The current code, checked against the hour it falls in (left as is when that hour is unknown). */
-fun Forecast.currentCode(): Int {
-    val hour = current.time.truncatedTo(java.time.temporal.ChronoUnit.HOURS)
-    val wet = days.firstOrNull()?.hours?.firstOrNull { it.time == hour }?.isWet() ?: return current.code
-    return shownCode(current.code, wet)
 }
 
 fun weatherEmoji(code: Int, isDay: Boolean = true) = when (code) {
@@ -154,12 +151,12 @@ fun fullDayTitle(date: LocalDate) = date.format(fullDate).capitalized()
 
 /** Rain and snow wording for the hours left today, or a calm sentence when nothing is expected. */
 fun restOfDaySentence(hours: List<Hour>, now: LocalDateTime): String {
-    val rainHours = hours.filter { hourRain(it.rainMm) != Rain.NONE }
-    val snowHours = hours.filter { hourSnow(it.snowCm) != Rain.NONE }
+    val rainHours = hours.filter { it.rainLevel() != Rain.NONE }
+    val snowHours = hours.filter { it.snowLevel() != Rain.NONE }
     val parts = listOfNotNull(
-        span(rainHours, now) { h -> hourRain(h.rainMm) }
+        span(rainHours, now) { h -> h.rainLevel() }
             ?.let { "${it.max.drops} ${rainRangeLabel(it.min, it.max)} ${it.text}" },
-        span(snowHours, now) { h -> hourSnow(h.snowCm) }
+        span(snowHours, now) { h -> h.snowLevel() }
             ?.let { "❄️ ${snowRangeLabel(it.min, it.max)} ${it.text}" },
     )
     return if (parts.isEmpty()) "Pas de pluie d'ici ce soir" else parts.joinToString("\n")

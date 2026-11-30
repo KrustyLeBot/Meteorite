@@ -256,7 +256,6 @@ private fun NowCard(
     onClick: () -> Unit,
 ) {
     val now = forecast.current
-    val nowCode = forecast.currentCode()
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -273,12 +272,12 @@ private fun NowCard(
             Text("Maintenant", style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(weatherEmoji(nowCode, now.isDay), fontSize = 60.sp)
+                Text(weatherEmoji(now.code, now.isDay), fontSize = 60.sp)
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text("${now.temp}°", fontSize = 48.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "${weatherLabel(nowCode)} · ressenti ${now.feelsLike}°",
+                        "${weatherLabel(now.code)} · ressenti ${now.feelsLike}°",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -305,9 +304,9 @@ private fun NowCard(
 
 private fun dayRainText(day: Day): String {
     // Same levels as the hourly rows, so the day card and its detail always agree.
-    val wet = day.hours.map { hourRain(it.rainMm) }.filter { it != Rain.NONE }
+    val wet = day.hours.map { it.rainLevel() }.filter { it != Rain.NONE }
     if (wet.isEmpty() && day.hours.isNotEmpty()) return "☂️ ${rainLabel(Rain.NONE)}"
-    val rain = wet.maxOrNull() ?: dayRain(day.rainMm)
+    val rain = wet.maxOrNull() ?: day.rainLevel()
     if (rain == Rain.NONE) return "☂️ ${rainLabel(rain)}"
     val wetHours = wet.size
     val duration = when {
@@ -320,8 +319,8 @@ private fun dayRainText(day: Day): String {
 
 /** Null when no snow is expected. */
 private fun daySnowText(day: Day): String? {
-    val level = daySnow(day.snowCm)
-    return if (level == Rain.NONE) null else "❄️ ${snowLabel(level)} · ${formatCm(day.snowCm)}"
+    val level = day.snowLevel()
+    return if (level == Rain.NONE) null else "❄️ ${snowLabel(level)}${snowAmount(day.snowCm)}"
 }
 
 @Composable
@@ -332,7 +331,7 @@ private fun DayCard(day: Day, today: LocalDate, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(weatherEmoji(day.shownCode()), fontSize = 40.sp)
+            Text(weatherEmoji(day.code), fontSize = 40.sp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -539,11 +538,11 @@ private fun DaySummary(day: Day, cityName: String) {
     ) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(weatherEmoji(day.shownCode()), fontSize = 56.sp)
+                Text(weatherEmoji(day.code), fontSize = 56.sp)
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(cityName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(weatherLabel(day.shownCode()), style = MaterialTheme.typography.bodyMedium)
+                    Text(weatherLabel(day.code), style = MaterialTheme.typography.bodyMedium)
                     Text(
                         "${day.tMax}° / ${day.tMin}°",
                         style = MaterialTheme.typography.headlineSmall,
@@ -568,8 +567,8 @@ private fun DaySummary(day: Day, cityName: String) {
 
 @Composable
 private fun HourRow(hour: Hour, current: Boolean) {
-    val rain = hourRain(hour.rainMm)
-    val snow = hourSnow(hour.snowCm)
+    val rain = hour.rainLevel()
+    val snow = hour.snowLevel()
     val background = if (current) MaterialTheme.colorScheme.primaryContainer
     else MaterialTheme.colorScheme.surface
     Row(
@@ -580,7 +579,7 @@ private fun HourRow(hour: Hour, current: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("${hour.time.hour} h", Modifier.width(44.dp), fontWeight = FontWeight.Bold)
-        Text(weatherEmoji(hour.shownCode(), hour.isDay), fontSize = 28.sp)
+        Text(weatherEmoji(hour.code, hour.isDay), fontSize = 28.sp)
         Text(
             "${hour.temp}°",
             Modifier.width(52.dp).padding(start = 10.dp),
@@ -589,7 +588,7 @@ private fun HourRow(hour: Hour, current: Boolean) {
         )
         Column(Modifier.weight(1f)) {
             val text = when {
-                snow != Rain.NONE -> "❄️ ${snowLabel(snow)} · ${formatCm(hour.snowCm)}"
+                snow != Rain.NONE -> "❄️ ${snowLabel(snow)}${snowAmount(hour.snowCm)}"
                 rain != Rain.NONE -> "${rain.drops} ${rainLabel(rain)}"
                 else -> "Pas de pluie"
             }
