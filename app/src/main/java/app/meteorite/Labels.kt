@@ -1,5 +1,7 @@
 package app.meteorite
 
+import app.meteorite.data.Day
+import app.meteorite.data.Forecast
 import app.meteorite.data.Hour
 import java.time.Instant
 import java.time.LocalDate
@@ -74,6 +76,34 @@ fun windLabel(kmh: Int) = when {
     kmh < 40 -> "Vent modéré"
     kmh < 60 -> "Vent fort"
     else -> "Vent très fort"
+}
+
+/** Drizzle, rain, freezing rain, snow and showers: the codes whose icon shows something falling. */
+private fun falls(code: Int) = code in 51..67 || code in 71..77 || code in 80..86
+
+/**
+ * The weather code to draw, agreeing with the rain and snow text. The model's code may say drizzle
+ * for an hour whose amount stays under the "Petite pluie" level, and a day's code is its worst hour,
+ * so an icon with drops sat next to "Pas de pluie": a precipitation code with nothing to show is drawn
+ * as overcast instead.
+ */
+fun shownCode(code: Int, wet: Boolean) = if (!wet && falls(code)) 3 else code
+
+fun Hour.isWet() = hourRain(rainMm) != Rain.NONE || hourSnow(snowCm) != Rain.NONE
+
+/** Same rule as the day's rain text: its hours when there are any, else the day's totals. */
+fun Day.isWet() = if (hours.isNotEmpty()) hours.any { it.isWet() }
+else dayRain(rainMm) != Rain.NONE || daySnow(snowCm) != Rain.NONE
+
+fun Hour.shownCode() = shownCode(code, isWet())
+
+fun Day.shownCode() = shownCode(code, isWet())
+
+/** The current code, checked against the hour it falls in (left as is when that hour is unknown). */
+fun Forecast.currentCode(): Int {
+    val hour = current.time.truncatedTo(java.time.temporal.ChronoUnit.HOURS)
+    val wet = days.firstOrNull()?.hours?.firstOrNull { it.time == hour }?.isWet() ?: return current.code
+    return shownCode(current.code, wet)
 }
 
 fun weatherEmoji(code: Int, isDay: Boolean = true) = when (code) {

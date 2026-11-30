@@ -256,6 +256,7 @@ private fun NowCard(
     onClick: () -> Unit,
 ) {
     val now = forecast.current
+    val nowCode = forecast.currentCode()
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -272,12 +273,12 @@ private fun NowCard(
             Text("Maintenant", style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(weatherEmoji(now.code, now.isDay), fontSize = 60.sp)
+                Text(weatherEmoji(nowCode, now.isDay), fontSize = 60.sp)
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text("${now.temp}°", fontSize = 48.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "${weatherLabel(now.code)} · ressenti ${now.feelsLike}°",
+                        "${weatherLabel(nowCode)} · ressenti ${now.feelsLike}°",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -331,7 +332,7 @@ private fun DayCard(day: Day, today: LocalDate, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(weatherEmoji(day.code), fontSize = 40.sp)
+            Text(weatherEmoji(day.shownCode()), fontSize = 40.sp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -538,11 +539,11 @@ private fun DaySummary(day: Day, cityName: String) {
     ) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(weatherEmoji(day.code), fontSize = 56.sp)
+                Text(weatherEmoji(day.shownCode()), fontSize = 56.sp)
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(cityName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(weatherLabel(day.code), style = MaterialTheme.typography.bodyMedium)
+                    Text(weatherLabel(day.shownCode()), style = MaterialTheme.typography.bodyMedium)
                     Text(
                         "${day.tMax}° / ${day.tMin}°",
                         style = MaterialTheme.typography.headlineSmall,
@@ -579,7 +580,7 @@ private fun HourRow(hour: Hour, current: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("${hour.time.hour} h", Modifier.width(44.dp), fontWeight = FontWeight.Bold)
-        Text(weatherEmoji(hour.code, hour.isDay), fontSize = 28.sp)
+        Text(weatherEmoji(hour.shownCode(), hour.isDay), fontSize = 28.sp)
         Text(
             "${hour.temp}°",
             Modifier.width(52.dp).padding(start = 10.dp),

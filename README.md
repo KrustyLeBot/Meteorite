@@ -8,6 +8,8 @@ A simple, ad-free weather app for Android. The interface is in French.
   long-press a tab and drag it to reorder. The first tab is the one shown by the widget.
 - 16-day forecast, one card per day: weather icon, max/min temperature, rain in plain words
   (no rain / light / moderate / heavy, plus roughly how many hours), snow in centimetres, and wind.
+  The icon follows the same levels as the text: a model code for drizzle, rain or snow whose amount
+  stays under "light" is drawn as overcast, so drops never sit next to « Pas de pluie ».
 - Tap a day to see it hour by hour.
 - Home-screen widget: weather now and the next 12 hours for the first tab, with a short sentence
   about the rain for the rest of the day. Its background follows the weather.

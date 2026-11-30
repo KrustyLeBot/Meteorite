@@ -12,7 +12,9 @@ import app.meteorite.MeteoApp
 import app.meteorite.R
 import app.meteorite.data.City
 import app.meteorite.data.Forecast
+import app.meteorite.currentCode
 import app.meteorite.restOfDaySentence
+import app.meteorite.shownCode
 import app.meteorite.updatedText
 import app.meteorite.weatherEmoji
 import app.meteorite.weatherLabel
@@ -71,10 +73,11 @@ class WeatherWidget : AppWidgetProvider() {
             }
             val rolled = forecast.rolled()
             val now = rolled.current
-            views.setInt(R.id.widget_root, "setBackgroundResource", background(now.code, now.isDay))
-            views.setTextViewText(R.id.w_emoji, weatherEmoji(now.code, now.isDay))
+            val nowCode = rolled.currentCode()
+            views.setInt(R.id.widget_root, "setBackgroundResource", background(nowCode, now.isDay))
+            views.setTextViewText(R.id.w_emoji, weatherEmoji(nowCode, now.isDay))
             views.setTextViewText(R.id.w_temp, "${now.temp}°")
-            views.setTextViewText(R.id.w_desc, weatherLabel(now.code))
+            views.setTextViewText(R.id.w_desc, weatherLabel(nowCode))
             views.setTextViewText(
                 R.id.w_updated,
                 updatedText(savedAt) + (failure?.let { " · actualisation impossible" } ?: "")
@@ -85,7 +88,7 @@ class WeatherWidget : AppWidgetProvider() {
                 .forEachIndexed { i, hour ->
                     val (h, e, t) = SLOTS[i]
                     views.setTextViewText(h, "${hour.time.hour} h")
-                    views.setTextViewText(e, weatherEmoji(hour.code, hour.isDay))
+                    views.setTextViewText(e, weatherEmoji(hour.shownCode(), hour.isDay))
                     views.setTextViewText(t, "${hour.temp}°")
                 }
             return views
